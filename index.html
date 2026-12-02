@@ -799,10 +799,16 @@
       <div class="row">
         <input type="text" id="inpLogoUrl" placeholder="图片 URL">
         <input type="file" id="inpLogoFile" accept="image/*">
+      </div>
+      <div class="row">
+        <select id="inpLogoMode">
+          <option value="default">默认（固定 30×30 裁剪）</option>
+          <option value="custom">自定义（锁定比例，高度 30）</option>
+        </select>
         <button type="button" id="btnSaveLogo">保存</button>
       </div>
       <div class="preview-box" id="logoPreview"></div>
-      <div class="hint">设置页面左上角 Logo。可输入图片链接，或选择本地图片（将转为 Base64 嵌入）。</div>
+      <div class="hint">设置页面左上角 Logo。可输入图片链接，或选择本地图片（将转为 Base64 嵌入）。默认模式保持原有 30×30 裁剪；自定义模式按原图宽高比等比缩放，高度固定为 30px。</div>
     </div>
 
     <div class="section">
@@ -878,6 +884,7 @@ const STORAGE_KEY = 'dsh_dashboard_v1';
 const defaults = {
   title: '首页',
   logo: '',
+  logoMode: 'default',
   wallpaper: '',
   categories: ['全部'],
   icons: [
@@ -977,13 +984,29 @@ function detectDefaultWallpaper() {
   probe.src = DEFAULT_WALLPAPER;
 }
 
+// 首页 Logo 显示尺寸：默认沿用 CSS 的 30×30 裁剪；自定义按原图比例缩放到 30px 高
+function applyLogoStyle() {
+  if (state.logoMode === 'custom' && logoImg.naturalWidth && logoImg.naturalHeight) {
+    const h = 30;
+    logoImg.style.height = h + 'px';
+    logoImg.style.width = Math.round(h * logoImg.naturalWidth / logoImg.naturalHeight) + 'px';
+    logoImg.style.objectFit = 'contain';
+  } else {
+    logoImg.style.width = '';
+    logoImg.style.height = '';
+    logoImg.style.objectFit = '';
+  }
+}
+
 function render() {
   document.title = state.title || defaults.title;
   brandText.textContent = state.title || defaults.title;
 
   if (state.logo) {
+    logoImg.onload = applyLogoStyle;
     logoImg.src = state.logo;
     logoImg.style.display = '';
+    if (logoImg.complete) applyLogoStyle();
   } else {
     logoImg.style.display = 'none';
   }
@@ -1334,6 +1357,7 @@ async function handleFile(inputId, urlId, previewId) {
 
 function openPanel() {
   document.getElementById('inpLogoUrl').value = state.logo || '';
+  document.getElementById('inpLogoMode').value = state.logoMode || 'default';
   document.getElementById('inpTitle').value = state.title || '';
   document.getElementById('inpWallpaperUrl').value = state.wallpaper || '';
   renderIconList();
@@ -1364,6 +1388,7 @@ document.getElementById('inpIconLogoFile').onchange = (e) => handleFile('inpIcon
 
 document.getElementById('btnSaveLogo').onclick = () => {
   state.logo = document.getElementById('inpLogoUrl').value.trim();
+  state.logoMode = document.getElementById('inpLogoMode').value;
   saveState();
   render();
 };
@@ -1443,6 +1468,7 @@ document.getElementById('btnReset').onclick = () => {
 
 function syncFormToState() {
   state.logo = document.getElementById('inpLogoUrl').value.trim();
+  state.logoMode = document.getElementById('inpLogoMode').value;
   state.title = document.getElementById('inpTitle').value.trim() || defaults.title;
   state.wallpaper = document.getElementById('inpWallpaperUrl').value.trim();
 }
@@ -1521,6 +1547,7 @@ btnSortCancel.onclick = () => exitSortMode(true);
 /* ---------- 设置面板底部统一保存 ---------- */
 document.getElementById('btnSaveAll').onclick = () => {
   state.logo = document.getElementById('inpLogoUrl').value.trim();
+  state.logoMode = document.getElementById('inpLogoMode').value;
   state.title = document.getElementById('inpTitle').value.trim() || defaults.title;
   state.wallpaper = document.getElementById('inpWallpaperUrl').value.trim();
   const ok = saveState();
